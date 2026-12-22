@@ -8,14 +8,23 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Julia ${{ matrix.julia }} - ${{ matrix.os }} - ${{ matrix.arch }} - ${{ github.event_name }}
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
+        arch: [x64]
         julia: ['1.12', '1']
+        include:
+          - {julia: '1', os: ubuntu-latest, arch: x86}
+          - {julia: '1', os: windows-latest, arch: x64}
+          - {julia: '1', os: macOS-latest, arch: x64}
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
         with:
+          arch: ${{ matrix.arch }}
           version: ${{ matrix.julia }}
       - run: julia --startup-file=no --project=. -e 'using Pkg; Pkg.test(coverage=true)'
       - uses: julia-actions/julia-processcoverage@v1
