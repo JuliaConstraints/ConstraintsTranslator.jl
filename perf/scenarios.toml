@@ -1,0 +1,32 @@
+schema_version = "perfchecker-scenario-catalog/1"
+root = "."
+
+[[scenarios]]
+id = "translate-request"
+source = "translation.jl"
+factory = "Translations.make_case"
+requirements = ["ConstraintsTranslator", "XCSP3"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+mode = "request"
+
+[[scenarios]]
+id = "translate-parsed"
+source = "translation.jl"
+factory = "Translations.make_case"
+requirements = ["ConstraintsTranslator", "XCSP3"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+mode = "parsed"
+
+[[scenarios]]
+id = "translate-xml"
+source = "translation.jl"
+factory = "Translations.make_case"
+requirements = ["ConstraintsTranslator", "XCSP3"]
+repeatable = true
+collectors = ["benchmark", "chairmark", "profile_alloc"]
+[scenarios.parameters]
+mode = "xml"

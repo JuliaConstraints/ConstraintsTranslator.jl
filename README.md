@@ -1,64 +1,52 @@
-# ConstraintsTranslator
+# ConstraintsTranslator.jl
 
-[![Build Status](https://github.com/Azzaare/ConstraintsTranslator.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/Azzaare/ConstraintsTranslator.jl/actions/workflows/CI.yml?query=branch%3Amain)
-[![Coverage](https://codecov.io/gh/Azzaare/ConstraintsTranslator.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/Azzaare/ConstraintsTranslator.jl)
-[![Aqua](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
+Translate a description and its data into one `XCSP3.Instance`. The caller
+provides a function that formalizes the description. XCSP3.jl is the only
+direct dependency.
 
-A package for translating natural-language descriptions of optimization problems into Constraint Programming models using Large Language Models (LLMs). For this pre-stable version stage, our target is to have models solved via [`CBLS.jl`](https://github.com/JuliaConstraints/CBLS.jl). Eventually, we expect this library to work for most of Julia CP ecosystem, alongside other CP modeling languages such as MiniZinc, OR-Tools, etc.
+## Example
 
-This package acts as a light wrapper around common LLM API endpoints, supplying appropriate system prompts and context informations to the LLMs to generate CP models. Specifically, we first prompt the model for generating an high-level representation of the problem in editable Markdown format, and then we prompt the model to generate Julia code.
+This small formalizer recognizes one family of problems. It reads the bound
+from the supplied data and rejects any other description.
 
-We currently support the following LLM APIs:
-- Groq (https://groq.com)
-- Google Gemini (https://ai.google.dev)
-- llama.cpp (https://github.com/ggerganov/llama.cpp/blob/master/examples/server/README.md)
-
-## Why not OpenAI / Anthropic / etc.?
-Groq and Gemini are currently offering rate-limited free access to their APIs, and llama.cpp is free and open-source. We are still actively experimenting with this package, and we are not in a position to pay for API access. We might consider adding support for other APIs in the future.
-
-## Workflow example
-Before playing with the package, we need to set up two environment variables:
-1. The EDITOR variable for specifying a text editor (such as `vim`, `nano`, `emacs`, ...). This will be used during interactive execution.
-2. An API key. This is necessary only for interacting with proprietary LLMs.
-
-We can configure those variables by, e.g., appending the following to your `.bashrc` or equivalent:
-```bash
-export EDITOR="vim"
-export GOOGLE_API_KEY="42"
-```
-
-Or we can configure them in Julia:
-```julia
-ENV["EDITOR"] = "vim"
-ENV["GOOGLE_API_KEY"] = "42"
-```
-
-Finally, we can start playing with the package. Below, an example for translating a natural-language description of the Traveling Salesman Problem:
 ```julia
 using ConstraintsTranslator
+import XCSP3
 
-llm = GoogleLLM("gemini-1.5-pro-latest")
+function different_numbers(request)
+    request.description == "Choose two distinct integers between 1 and n." ||
+        throw(ArgumentError("Unrecognized description"))
+    n = request.context["n"]
+    n isa Int && n >= 1 || throw(ArgumentError("Expected a positive bound"))
+    return """
+    <instance format="XCSP3" type="CSP">
+      <variables>
+        <var id="x">1..$n</var>
+        <var id="y">1..$n</var>
+      </variables>
+      <constraints><allDifferent>x y</allDifferent></constraints>
+    </instance>
+    """
+end
 
-description = """
-We need to determine the shortest possible route for a salesman who must visit a set of cities exactly once and return to the starting city.
-The objective is to minimize the total travel distance while ensuring that each city is visited exactly once.
-
-Example input data:
-1. distances.csv
-from,to,distance
-CityA,CityB,10
-CityA,CityC,8
-"""
-
-response = translate(llm, description, interactive=true)
+instance = translate("Choose two distinct integers between 1 and n.";
+    context = Dict("n" => 9), formalizer = different_numbers)
+xml = XCSP3.write_instance(instance)
 ```
 
-The `translate` function will first produce a Markdown representation of the problem, and then return the generated Julia code for parsing the input data and building the model.
+## Interface
 
-The flag `interactive=true` will enable a simple interactive command-line application, where you will be able to inspect, edit and regenerate each intermediate output.
+`prepare_translation(description; context)` returns a named tuple with the
+description, context, target and instructions. `translate` passes that request
+to the formalizer exactly once. The result can be XCSP3 XML, a structured
+`XCSP3.CoreElement` rooted at an instance, or an `XCSP3.Instance`.
 
-At each generation step, it will prompt the user in an interactive menu to accept the answer, edit the prompt and/or the generated text, or generate another answer with the same prompt.
+The formalizer is responsible for interpreting the problem and reporting
+missing information. Parsing an instance cannot establish whether the model
+faithfully represents the original description.
 
-The LLM expects the user to provide examples of the input data format. If no examples are present, the LLM will make assumptions about the data format based on the problem description.
+## Migration from 0.1
 
-This example uses Google Gemini as an LLM. You will need an API key and a model id to access proprietary API endpoints. Use `help?>` in the Julia REPL to learn more about the available models.
+The result of `translate` is now an XCSP3 instance. Remove the `backend`
+keyword and update the formalizer to produce XCSP3. Applications own any
+further processing of the instance.

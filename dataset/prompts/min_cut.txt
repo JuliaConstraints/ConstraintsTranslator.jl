@@ -1,0 +1,6 @@
+Given a directed graph with supplied nonnegative edge capacities and distinct source
+and sink vertices, choose a partition with the source on one side and the sink on
+the other. Minimize the total capacity of edges crossing from the source side to
+the sink side. The graph and capacities must be supplied explicitly; no input-file
+format is assumed. A translator must report any objective or modeling features
+that its current decision schema cannot express.
