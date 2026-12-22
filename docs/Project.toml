@@ -9,4 +9,5 @@ XCSP3 = "1"
 julia = "1.12"
 
 [sources]
+XCSP3 = {url = "https://github.com/JuliaConstraints/XCSP3.jl.git", rev = "dev"}
 ConstraintsTranslator = {path = ".."}
